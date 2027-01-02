@@ -7,6 +7,7 @@ extends SceneTree
 # its triangle allowance, and the same course seed growing the same props
 # in the same places.
 const Course = preload("res://scripts/side_world_course.gd")
+const FirstCourse = preload("res://scripts/side_course.gd")
 const Scene3D = preload("res://scripts/side_world_scene3d.gd")
 const Paint = preload("res://scripts/side_world_paint.gd")
 const Decor = preload("res://scripts/side_world_decor.gd")
@@ -30,6 +31,7 @@ func _verify() -> void:
     # composes its course elsewhere; 9 and 14 prove the rule.)
     var game := Node3D.new()
     root.add_child(game)
+    _check_banner_spacing(game)
     for number in [9, 14]:
         var first := await _snapshot(game, number)
         var second := await _snapshot(game, number)
@@ -37,6 +39,20 @@ func _verify() -> void:
         assert(not first.is_empty(), "Stage %d grew no decor to compare" % number)
     print("DECOR_SMOKE_OK: kit props placed by the work order on all fifteen stages")
     quit(0)
+
+func _check_banner_spacing(game: Node3D) -> void:
+    Paint.use(1)
+    var scene := Scene3D.build(game, 1, FirstCourse.compose(77, 1))
+    var banner: MeshInstance3D = scene.find_child("Decor_banner", false, false)
+    var cards := scene.find_children("Scene_great_banner*", "MeshInstance3D", false, false)
+    assert(banner != null and not cards.is_empty(), "The courtyard must have both kinds of banner")
+    for card: MeshInstance3D in cards:
+        var points: PackedVector3Array = card.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        for i in range(0, points.size(), 6):
+            var foot := (points[i+2]+points[i+5])*0.5
+            if foot.x*banner.position.x > 0.0:
+                assert(absf(foot.z-banner.position.z) >= Decor.DRESSING_GAP, "The model banner sits behind a painted banner")
+    scene.free()
 
 func _check(scene: Node3D, number: int) -> void:
     var props := get_nodes_in_group("decor")

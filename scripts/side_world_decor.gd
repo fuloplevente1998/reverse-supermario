@@ -55,12 +55,13 @@ const ROOM := {
 const REACH := 70.0 # visibility_range_end: far props cost nothing.
 const FROM := 16.0 # No props in the first metres, where the knight starts.
 const CLEAR := 0.3 # Free air between a prop and the walkway's edge.
+const DRESSING_GAP := 3.5 # Space along the route between foreground props.
 const WALL_IN := 0.01 # Wall props sit this far into the wall face.
 
 static var _meshes := {}
 static var _look: ShaderMaterial
 
-static func build(scene: Node3D, number: int, course: Dictionary) -> void:
+static func build(scene: Node3D, number: int, course: Dictionary, dressing: Array[Vector3]) -> void:
     var kinds: Array = PLAN.get(number, [])
     if kinds.is_empty():
         return
@@ -95,7 +96,9 @@ static func build(scene: Node3D, number: int, course: Dictionary) -> void:
                 break
         if kind.is_empty():
             break
-        var spot := _place(scene, kind, side, z, bays, tall, rng, ivies)
+        var hanging := kind in ["ivy", "sign"]
+        var slot := z if hanging else _ground_slot(scene, kind, side, z, end, dressing)
+        var spot := _place(scene, kind, side, slot, bays, tall, rng, ivies) if slot >= FROM else []
         if not spot.is_empty():
             for node: MeshInstance3D in spot:
                 scene.add_child(node, true)
@@ -123,22 +126,31 @@ static func _place(scene: Node3D, kind: String, side: float, z: float, bays: Arr
         "ivy", "sign":
             return _on_wall(scene, kind, side, z, bays, tall, rng, ivies)
         "spikes":
-            if not _ground_ok(scene, z, 0.9):
-                return []
             var at := Vector3(side*(scene.PATH+CLEAR+0.25), scene.land_at(z)-0.03, z)
             return [_node(kind, Transform3D(Basis(Vector3.UP, PI*0.5), at))]
         "banner", "flag":
-            if not _ground_ok(scene, z, 0.5):
-                return []
             var yaw := rng.randf_range(-0.21, 0.21) # Never a stiff copy: up to 12 degrees.
             var at := Vector3(_out(kind, side, yaw, scene.PATH), scene.land_at(z)-0.03, z)
             return [_node(kind, Transform3D(Basis(Vector3.UP, yaw), at))]
         "signpost":
-            if not _ground_ok(scene, z, 0.5):
-                return []
             var at := Vector3(_out(kind, side, 0.0, scene.PATH), scene.land_at(z)-0.03, z)
             return [_node(kind, Transform3D(Basis(), at))]
     return []
+
+# Move a ground prop a little if an established picture occupies the same row.
+static func _ground_slot(scene: Node3D, kind: String, side: float, z: float, end: float, dressing: Array[Vector3]) -> float:
+    var half := 0.9 if kind == "spikes" else 0.5
+    if not _ground_ok(scene, z, half):
+        return -INF
+    for offset: float in [0.0, 4.0, -4.0, 8.0, -8.0]:
+        var candidate := z+offset
+        if candidate < FROM or candidate >= end-14.0:
+            continue
+        if dressing.any(func(at: Vector3) -> bool: return at.x*side > 0.0 and absf(at.z-candidate) < DRESSING_GAP):
+            continue
+        if _ground_ok(scene, candidate, half):
+            return candidate
+    return -INF
 
 # How far out the origin of a ground prop stands on `side`, so that even
 # turned by `yaw` no part of it crosses the walkway's edge plus CLEAR.

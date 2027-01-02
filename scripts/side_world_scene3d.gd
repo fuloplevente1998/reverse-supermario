@@ -156,8 +156,9 @@ func _setup(number: int, course: Dictionary) -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = course["seed"]*5+number
     _ground(course["terrain"], soil(number), SOIL.has(number))
+    var dressing: Array[Vector3] = []
     for side: float in [-1.0, 1.0]:
-        _dressing(number, side, rng)
+        _dressing(number, side, rng, dressing)
         _growth(side, SPARSE.get(number, 1.0), rng)
         _wings("near", side, Court.WALL_X+1.2, 14.0, Vector2(8.0,12.0), Color(0.82,0.87,0.93), rng)
         _wings("mid", side, 17.0, 30.0, Vector2(20.0,30.0), Color(0.92,0.95,1.0), rng)
@@ -169,7 +170,7 @@ func _setup(number: int, course: Dictionary) -> void:
         _terrace(course["upper"])
     # The 3D props go in before the weather, the meadow and the tufts, so
     # those fill only the triangles the props did not spend.
-    Decor.build(self, number, course)
+    Decor.build(self, number, course, dressing)
     if SOIL.has(number):
         _rims(SOIL[number])
         _weather(SOIL[number], MOST_TRIANGLES-_triangles())
@@ -605,7 +606,7 @@ func _flush() -> void:
         mesh.extra_cull_margin = 4.0 # The upright pictures lean out of their box.
     _bins.clear()
 
-func _dressing(number: int, side: float, rng: RandomNumberGenerator) -> void:
+func _dressing(number: int, side: float, rng: RandomNumberGenerator, occupied: Array[Vector3]) -> void:
     var props: Dictionary = Yard.sizes() if number == 1 else Dressing.pictures()
     props.merge(TALL_ONES.get(number, {}))
     _burning = {"brazier": 0.95, "fire_bowl": 0.85} if number == 1 else Worlds.WORLDS[number]["flames"].merged(KETTLES)
@@ -614,6 +615,8 @@ func _dressing(number: int, side: float, rng: RandomNumberGenerator) -> void:
         var half: float = size[1]*0.5
         var at := Vector3(side*(PATH+0.35+half+(rng.randf_range(0.5,1.2)+(1.5 if side > 0.0 else 0.0) if size[2] == "tall" else rng.randf_range(0.0,0.4))),
             land_at(item[1])-0.05, item[1])
+        if size[0] >= 1.4 and absf(at.x)-half < PATH+2.0:
+            occupied.append(at)
         _stand(item[0], at, Vector2(size[1], size[0]), item[0] in (Yard.MIRRORED if number == 1 else Dressing.MIRRORED) and rng.randf() < 0.5)
         _shade(at, size[1]*1.35, 1.5)
         var beat := fposmod(at.z*0.37+at.x*0.11, 1.0)

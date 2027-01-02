@@ -34,7 +34,8 @@ class Fetch extends RefCounted:
             if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
                 continue
             _going.erase(file)
-            held[file] = ResourceLoader.load_threaded_get(file) if state == ResourceLoader.THREAD_LOAD_LOADED else null
+            # Claim failed requests too, so the loader drops their tokens.
+            held[file] = ResourceLoader.load_threaded_get(file) if state != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
         while _going.size() < width and not _left.is_empty():
             var file: String = _left.pop_front()
             if ResourceLoader.load_threaded_request(file) == OK:
@@ -49,9 +50,13 @@ class Fetch extends RefCounted:
     # A thread that still reads would be left behind by the engine.
     func stop() -> void:
         _left.clear()
-        for file: String in _going:
-            ResourceLoader.load_threaded_get(file)
+        # Getting an in-flight resource can process deferred calls. Detach the
+        # requests first so a nested stop cannot claim the same request twice.
+        var pending := _going.duplicate()
         _going.clear()
+        for file: String in pending:
+            ResourceLoader.load_threaded_get(file)
+        held.clear()
 
 var _fetch: Fetch
 var _old: Node

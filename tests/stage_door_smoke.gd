@@ -4,6 +4,7 @@ extends SceneTree
 
 const Door = preload("res://scripts/stage_door.gd")
 const PATH := "user://reverse_platformer_progress.cfg"
+const TIMEOUT_MS := 15000
 var failed := false
 
 func _initialize() -> void:
@@ -15,7 +16,8 @@ func _check(right: bool, text: String) -> void:
         push_error(text)
 
 func _through() -> void:
-    for i in range(2000):
+    var deadline := Time.get_ticks_msec()+TIMEOUT_MS
+    while Time.get_ticks_msec() < deadline:
         await process_frame
         if root.get_node_or_null("StageDoor") == null:
             return
@@ -27,9 +29,10 @@ func _run() -> void:
     await _through()
     var title := current_scene
     _check(title.scene_file_path.ends_with("title.tscn"), "No menu")
-    for i in range(400): # The stage of the big button is read ahead.
+    # Headless frames may run much faster than the menu's prefetch delay.
+    var deadline := Time.get_ticks_msec()+TIMEOUT_MS
+    while title.is_processing() and Time.get_ticks_msec() < deadline:
         await process_frame
-        if not title.is_processing(): break
     _check(title._ahead != null and title._ahead.finished() and title._ahead.held.size() > 20, "The first stage was not read ahead")
     title._enter(1)
     title._enter(2)
@@ -52,10 +55,18 @@ func _run() -> void:
     # Leaving in the middle of the reading is allowed.
     var fetch := Door.Fetch.new(Door.path_of(3))
     fetch.step(6)
+    var pending := fetch._going.duplicate()
+    _check(not pending.is_empty(), "No reads started for the cancellation check")
     fetch.stop()
-    _check(fetch.finished(), "The reading was not stopped")
+    _check(fetch.finished() and fetch.held.is_empty(), "The reading was not stopped")
+    for path: String in pending:
+        _check(ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+            "A cancelled read is still registered: %s" % path)
     current_scene.queue_free()
+    # Finish a physics tick after removing the scene, so the engine can retire
+    # the last resources from the aborted read before renderer shutdown.
     await process_frame
+    await physics_frame
     DirAccess.remove_absolute(PATH)
     print("STAGE_DOOR_SMOKE_%s" % ("FAILED" if failed else "OK"))
     quit(1 if failed else 0)

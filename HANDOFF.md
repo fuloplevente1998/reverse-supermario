@@ -20,6 +20,9 @@
 - A decor tesztbuild minden GitHub-teszten átment és a korábbi előnézeti
   kulccsal készült. APK 156,53 MiB, a letöltés a chatben van. A beolvasztás
   előtti zászlójavítással a `decor_smoke` és a `world_art_smoke` újrafutott.
+- A pályaváltás megszakításkor kiüríti az előbetöltési kérelmeket és a
+  megtartott erőforrásokat. A `stage_door_smoke` valós időben vár az
+  előbetöltésre, majd ellenőrzi a megszakított kérelmek felszabadítását.
 
 ## Következő
 

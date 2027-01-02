@@ -4,6 +4,7 @@ extends Node3D
 # route that the side view does not draw. Each holds a helper; finding one
 # counts once and for good.
 const Art = preload("res://scripts/gimmick_art.gd")
+const Props = preload("res://scripts/arena_props.gd")
 const Paint = preload("res://scripts/side_world_paint.gd")
 const Pickup = preload("res://scripts/pickup.gd")
 const Progress = preload("res://scripts/progress.gd")
@@ -122,8 +123,8 @@ func _free_side(z: float) -> float:
 func _cell(root: Node3D, spot: Dictionary, z: float) -> void:
     var out := _free_side(z) if spot["slot"] == 1 else -1.0
     spot["x"] = out*EDGE
-    spot["shut"] = [Art.scene(root, "lever", Vector3(out*EDGE,-0.03,0), 1.25, 0.0, out < 0.0)]
-    var down := Art.scene(root, "lever_down", Vector3(out*EDGE,-0.03,0), 1.05, 0.0, out < 0.0)
+    spot["shut"] = [Props.lever(root, Vector3(out*EDGE,-0.03,0), false, out < 0.0)]
+    var down := Props.lever(root, Vector3(out*EDGE,-0.03,0), true, out < 0.0)
     down.visible = false
     spot["rubble"] = down
     spot["grate"] = Art.scene(root, "grate", Vector3(out*CELL,-0.05,1.2), 2.2)

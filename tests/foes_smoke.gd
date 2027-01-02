@@ -40,6 +40,35 @@ func _foe(kind: String, away: float) -> CharacterBody3D:
     foe.defeated.connect(func(): falls += 1)
     return foe
 
+func _wisp_visual(side: bool) -> void:
+    _ready_hero()
+    var foe := _foe("wisp", 50.0)
+    foe.set_physics_process(false)
+    await process_frame
+    await process_frame
+    _check(foe._card.layers == 4 and foe._wisp_flame == null, "The wisp card is side-only and the distant flame is lazy")
+    foe.position.z = 6.0
+    await process_frame
+    await process_frame
+    _check((foe._wisp_flame == null) == side, "Only a nearby wisp in 3D builds a flame")
+    var rig: Node3D = hero.camera_pivot
+    rig.set_view(false)
+    await process_frame
+    await process_frame
+    var flame: Node3D = foe._wisp_flame
+    _check(flame != null and flame.visible and not foe._card.visible, "Only the flame appears in 3D")
+    rig.set_view(true)
+    await process_frame
+    await process_frame
+    _check(flame != null and not flame.visible and foe._card.visible, "Only the card appears from the side")
+    rig.set_view(false)
+    await process_frame
+    await process_frame
+    _check(flame != null and flame == foe._wisp_flame and flame.visible, "Returning to 3D wakes the same flame")
+    rig.set_view(side)
+    foe.queue_free()
+    await process_frame
+
 func _verify() -> void:
     var side := true
     for word in OS.get_cmdline_user_args()+OS.get_cmdline_args():
@@ -66,6 +95,7 @@ func _verify() -> void:
     floor_body.position = Vector3(0, HIGH-0.5, 0)
     game.add_child(floor_body)
     await _frames(2)
+    await _wisp_visual(side)
 
     # Every kind stands on some stage.
     var met := {"halberdier": true}

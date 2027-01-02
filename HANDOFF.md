@@ -1,61 +1,43 @@
-# HANDOFF — AntiKnight állás (2026-12-31)
+# HANDOFF — AntiKnight
 
-## Folyamatban: 3D-modellek a 3D nézetben (munkaág, mainen NINCS)
-- Kész: 39 modell `assets/figures/` (csere: `python3 -I tools/import_figures.py assets/figures <név>.glb`), `scripts/figure.gd`, `assets/materials/figure*.gdshader*`; bekötve: `painted_foe.gd`, `captain.gd`, `pickup.gd`, `gimmick.gd` (kapu, bokor), `gimmicks.gd` (fáklya), `warm_up.gd`. 2D-ben a képek maradnak.
-- Helyben zöld: `foes_smoke` side=0/1, `captains_smoke` (1. pálya), `world_art_smoke`.
-- Hátravan: a modellek átnézése játékbeli képeken, a gyengébbek javítása; kapu/bokor/fáklya/tárgyak képen; `tools/collect_looks.gd` (looks.tscn, új shaderek); méret: importálva kb. +27 MB tömörítés előtt; CODEMAP.
-- Lidérc (wisp) 3D-ben: modell helyett effekt (izzó mag, lángnyelvek, szikrák); 2D-ben marad a kép. Levi kérte.
-- Következő Play-feltöltés verziókódja legalább 45.
+## Kész
 
-## Döntött
-- Név: **AntiKnight**, csomag `com.fultechstudios.antiknight` (teszt: `.preview`).
-  Godot 4.7.2. Irány: issue #9, `docs/BOVITESI-TERV.md` (mind a 6 fázis kell).
-- Stílus: a 10 mockup. 2D teljesen oldalnézetes; a 3D a 2D képeit süti egyszerű
-  felületekre. A 3D-t Claude készíti, a képeket Muse.
-
-## Kiadás
-- main: **0.2 (kód 42)**, Levi engedte; a Play Console-ba Levi tölti fel.
-- main: **0.2.3 (kód 45)**, 3D-modellek a 3D nézetben; Levi teszi a Console-ba. Következő kód: 46. 0.2.1 óta 60 FPS
-  (Levi mérte). Új: betöltési takaró (`stage_door.gd`), előre fordított
-  shaderek (`tools/collect_looks.gd` → `looks.tscn`; új anyag után újra futtatni),
-  veszteséges képek 0.8-on (a CI régi importját `import_stamp.sh` dobja el),
-  3D szakadékperem (`_ledge`, `_rims`), 2D kamera: a fő út mindig látszik
-  (`KEEP`). Main csak Levi szavára.
-- Weboldal ÉLES: https://fuloplevente1998.github.io/antiknight/ (`web/`,
-  `pages.yml`). Play-megjelenéskor a gomb linkre cserélendő (`web/index.html`).
-- Play-csomag: `store/play/`. Aláíró titkok a GitHubon, a `.jks` Levinél.
-
-## Kész (ág: claude/eloquent-edison-olh2bd)
-- 15 kevert pálya 2D-ben és 3D-ben (11–15: kikötő, bazár, kristálybánya, láp,
-  felhővár); nehézség = hossz + ellenfél + akadály. A következő nehézséget a
-  10. pálya nyitja.
-- Bővítési terv 1–6. fázis: csillagok, felső út, liliomok, napló, fogások,
-  titkok, kapitányok, képességek, napi kihívás, pontszám, 3 kézi mentés.
-- **0.1.14**: küldetések (`missions.gd`), KOVÁCSMŰHELY (`upgrades.gd`), VÉGTELEN
-  mód (`endless.gd`), szakadékperem földdel, álló nézet javítva.
-- **19 új ellenfél** Muse képeiből (`painted_foe.gd` `KINDS`, kártya:
-  `foe_card.gd`, lövedék: `foe_shot.gd`, belépő: `foes.gd`); kiosztás:
-  `side_worlds.gd` `foes`/`extra`. Képimport: `tools/import_muse_foes.py`.
-- **3D látvány-kör**: hajladozó rét (`side_world_meadow.gd`), moha, domborulat és távoli levegő a festett shaderekben, akadályok
-  lekerekített talpa árnyékkal, kövekkel, fűvel (`side_world_scene3d.gd` `block()`).
-- **Vándorló nap** a 8 napos pályán: 3D `side_world_light.gd`, 2D
-  `side_daylight.gd`; teszt `daylight_smoke`.
-- Képhiba-tesztek a build előtt; hibánál nem készül APK (`android-build.yml`).
+- A lidérc 3D tűzeffektje az 5., 10. és 14. pályán előmelegítve fut.
+  Egy példány 576 háromszög és 3 rajzhívás. Oldalnézetben festett kártya látszik.
+- A 3D ugróblokkok, teraszlapok és kőlépcsők zártak, hátulról is ütköznek.
+  A 2D felső út és a dupla ugrással elérhető rejtett lapok egyirányúak.
+  A hosszabb pályák árkádjai egyszerűbbek a háromszögkeret tartásához.
+- Az arénák üstje, hordója, csillárja és karja, valamint a titkos kar
+  térbeli modellt kapott a 3D nézetben. A harc és a kapcsolások tesztelve.
+- Az előmelegítés csak az aktív nézet geometriáit másolja. Az 5., 10. és 14.
+  pálya 3D előmelegítése 239→170, 255→173 és 236→170 geometriai példány.
+  A 17 menükép és a 11 járdadomborzat importja együtt 15,44 MiB-bal kisebb.
+- A hat 3D díszletforma közös atlaszt használ (`assets/decor/`, import
+  `tools/import_decor.py`). A pályák meglévő festett kellékei mellett állnak,
+  csak a 3D nézetben, 70 méteres láthatósági távolsággal. Az új földi
+  kellékek helyet hagynak a meglévő előtéri díszletnek. Az 1. pálya
+  zászlótakarását a 77-es maghoz tartozó teszt ellenőrzi.
+- A decor tesztbuild minden GitHub-teszten átment és a korábbi előnézeti
+  kulccsal készült. APK 156,53 MiB, a letöltés a chatben van. A beolvasztás
+  előtti zászlójavítással a `decor_smoke` és a `world_art_smoke` újrafutott.
 
 ## Következő
-1. Levi próbája a 0.2.2-vel: ÖNTESZT, akadások; a 3. pálya közepén jelzett
-   lagg oka nincs igazolva (szkriptidő és rajzhívás ott nem ugrik ki).
-2. KÉSŐBB, nagy munka (Levi kérte): a 3D-ben az új ellenfelek, kapitányok és
-   felvehetők csak kivágott képek → valódi 3D forma kell.
 
-## Tudni kell
-- `tools/ground_side_props.py` egyszer futott le a képeken, újra NE.
-- A smoke „OK"-t írhat bukott assert mellett is: a SCRIPT ERROR számít.
-- Nézetváltás tesztből: `Player/CameraPivot.set_view()`, nem `set_side_view`.
-- Mentés: `user://reverse_platformer_progress.cfg`, kompatibilis marad.
+- Telefonos próba az SM-A576B-n a 2., 5., 7. és 14. pályán. Mérendő a
+  pályakezdés képkockaideje és az első lidérc, majd teraszpróba mindkét
+  irányból. Az AAB méretét a következő kiadásnál kell mérni.
 
-## Hiányzik
-- Mért telefonos FPS a végtelen módban.
+## Kiadás és munkaszabály
 
-## Szabály
-Push/merge/Play csak Levi szavára. Jelentés: kész/folyamatban/hibás külön.
+- Verzió 0.2.3 (45), következő Play-kód legalább 46. Csomag
+  `com.fultechstudios.antiknight`, tesztcsomag `.preview`. A Play preset
+  támogatja az x86_64-et a Play Games PC-hez.
+- Kézi GitHub `preview_only` futás az eddigi tesztaláírókulccsal. Push,
+  merge, CI-build és Play csak Levi szavára.
+- Godot 4.7.2 Mobile. A CI-n a `SCRIPT ERROR` és `ERROR:` akkor is bukás,
+  ha a smoke `OK`-t ír. Új shader után futtasd a `tools/collect_looks.gd` eszközt.
+- Mentés `user://reverse_platformer_progress.cfg`, visszafelé kompatibilis.
+  Tesztből nézetváltás `Player/CameraPivot.set_view()`. A
+  `tools/ground_side_props.py` egyszer lefutott, újra ne futtasd.
+- Play-csomag `store/play/`, weboldal `web/`, a `.jks` Levinél van.
+  Az irány az issue #9 és a `docs/BOVITESI-TERV.md`.

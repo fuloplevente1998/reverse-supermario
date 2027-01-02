@@ -6,6 +6,7 @@ const Card = preload("res://scripts/foe_card.gd")
 const Shot = preload("res://scripts/foe_shot.gd")
 const Captain = preload("res://scripts/captain.gd")
 const Figure = preload("res://scripts/figure.gd")
+const WispFlame = preload("res://scripts/wisp_flame.gd")
 const FoeArt = preload("res://scripts/foe_art.gd")
 const Slash = preload("res://scripts/slash_arc.gd")
 const Sound = preload("res://scripts/sound.gd")
@@ -52,6 +53,7 @@ var _heading := 1.0
 var _card: MeshInstance3D
 var _kit: Figure.Kit # Its modelled shape, held from the start of the stage
 var _figure: Figure # and set up when the hero first comes near in the 3D view.
+var _wisp_flame: WispFlame
 var _rod: Node3D # What leaves the hand with the throw.
 var _glow := 0.0
 var _flash := 0.0
@@ -90,7 +92,7 @@ func _build_visual() -> void:
         var light: Color = Captain.STYLES.get(int(get_parent().get("stage_number")), {}).get("shade", Color.WHITE)
         _card.set_instance_shader_parameter("shade", Vector3(light.r, light.g, light.b))
     _kit = Figure.kit("foe_"+archetype)
-    if _kit:
+    if _kit or archetype == "wisp":
         _card.layers = 4 # The side view only.
     attack_marker = Art.cylinder(self, 0.18, 0.5, Vector3(0, 2.5, 0), Art.material(Color("#ffb73d")), true)
     attack_marker.visible = false
@@ -469,13 +471,17 @@ func _process(delta: float) -> void:
     if _card == null or not is_instance_valid(player):
         return
     var close := absf(player.global_position.z-global_position.z) < 45.0
-    _card.visible = close
+    var side := _in_side_view()
+    _card.visible = close and (side or _card.layers != 4)
     if close:
         _pose(delta)
-    _embody(close and not _in_side_view(), delta)
+    _embody(close and not side, delta)
 
 # The modelled shape, for the view from behind.
 func _embody(shown: bool, delta: float) -> void:
+    if archetype == "wisp":
+        _embody_wisp(shown)
+        return
     if _kit == null or not shown:
         if _figure and _figure.visible:
             _figure.rest(true)
@@ -513,7 +519,29 @@ func _embody(shown: bool, delta: float) -> void:
     else:
         _figure.act("", 0.0, self, delta)
 
+func _embody_wisp(shown: bool) -> void:
+    if not shown:
+        if _wisp_flame and _wisp_flame.visible:
+            _wisp_flame.rest(true)
+        return
+    if _wisp_flame == null:
+        _wisp_flame = WispFlame.make()
+        visual_root.add_child(_wisp_flame)
+    elif not _wisp_flame.visible:
+        _wisp_flame.rest(false)
+    _wisp_flame.look(_glow, _flash, _fade)
+    _wisp_flame.lean(velocity)
+
 func _pose(delta: float) -> void:
+    var quick := Vector2(velocity.x, velocity.z).length()
+    _pace = move_toward(_pace, clampf(quick/2.5, 0.0, 1.0) if state != "stun" else 0.0, delta*5.0)
+    _walk += delta*(2.5+_pace*2.6*maxf(1.0, quick*0.5)) if not style.has("beast") else delta*(9.0+quick*0.8)
+    _glow = clampf(1.0-_clock/maxf(0.05, windup), 0.0, 1.0) if state == "wind" else move_toward(_glow, 0.0, delta*6.0)
+    _flash = move_toward(_flash, 0.0, delta*6.0)
+    if not dead:
+        _fade = move_toward(_fade, 1.0, delta*2.2)
+    if not _card.visible:
+        return
     var camera := get_viewport().get_camera_3d()
     if camera == null:
         return
@@ -522,13 +550,6 @@ func _pose(delta: float) -> void:
     var turned := face.dot(stand.z)
     var right := face.dot(stand.x) > 0.0
     var out := 1.0 if right else -1.0
-    var quick := Vector2(velocity.x, velocity.z).length()
-    _pace = move_toward(_pace, clampf(quick/2.5, 0.0, 1.0) if state != "stun" else 0.0, delta*5.0)
-    _walk += delta*(2.5+_pace*2.6*maxf(1.0, quick*0.5)) if not style.has("beast") else delta*(9.0+quick*0.8)
-    _glow = clampf(1.0-_clock/maxf(0.05, windup), 0.0, 1.0) if state == "wind" else move_toward(_glow, 0.0, delta*6.0)
-    _flash = move_toward(_flash, 0.0, delta*6.0)
-    if not dead:
-        _fade = move_toward(_fade, 1.0, delta*2.2)
     var foot := global_position-Vector3.UP*(SOLE+0.02)
     var stretch := Vector2(1.0+_flash*0.06, 1.0+_glow*0.03-_flash*0.05)
     var shown := archetype

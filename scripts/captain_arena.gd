@@ -4,6 +4,8 @@ extends Node3D
 const Art = preload("res://scripts/gimmick_art.gd")
 const Paint = preload("res://scripts/side_world_paint.gd")
 const Scene3D = preload("res://scripts/side_world_scene3d.gd")
+const Scenery = preload("res://scripts/world_scenery.gd")
+const Props = preload("res://scripts/arena_props.gd")
 const Sound = preload("res://scripts/sound.gd")
 const REACH := 2.5
 const ROLL := 8.0
@@ -14,6 +16,8 @@ const SHARE := {"barrel":0.35, "cauldron":0.4, "chandelier":0.5}
 const DAZED := {"barrel":2.0, "cauldron":1.8, "chandelier":2.6}
 # Metres before the captain's post.
 const SPOT := {"barrel":4.6, "cauldron":3.6, "chandelier":3.4}
+
+static var _brazier_bowl: ArrayMesh
 
 var gate: Node3D
 var kind := ""
@@ -41,17 +45,36 @@ static func build(host: Node3D, what: String, stand: float, ground: float) -> No
 func _dress() -> void:
     match kind:
         "barrel":
-            _cards = [Art.side(self, "barrel", Vector3(0.5,0,0), 1.15), Art.scene(self, "barrel", Vector3(1.0,0,0), 1.15)]
-            for card: MeshInstance3D in _cards: # Turns about its middle.
-                card.mesh.center_offset = Vector3.ZERO
-                card.position.y = 0.55
+            var card := Art.side(self, "barrel", Vector3(0.5,0.55,0), 1.15)
+            card.mesh.center_offset = Vector3.ZERO
+            var barrel := Node3D.new()
+            barrel.name = "Barrel3D"
+            barrel.position = Vector3(1.0,0.55,0)
+            add_child(barrel)
+            var model := Scenery.place(barrel, "arena_barrel", Vector3.DOWN*0.55)
+            Scenery.restore_colors(model)
+            Scenery.set_render_layer(model, Art.SCENE)
+            _cards = [card, barrel]
         "cauldron":
-            _cards = [Art.side(self, "cauldron", Vector3(0.7,-0.03,0), 1.45), Art.scene(self, "cauldron", Vector3(1.35,-0.03,0), 1.45)]
+            var bowl := Scenery.place(self, "arena_brazier", Vector3(1.35,-0.03,0), Vector3.ONE*0.68)
+            var instance := bowl.get_node("SceneryRuntime/FireBowl") as MeshInstance3D
+            # The separately animated fire goes out as the bowl tips.
+            if _brazier_bowl == null:
+                _brazier_bowl = instance.mesh.duplicate()
+                for surface in range(_brazier_bowl.get_surface_count()):
+                    if _brazier_bowl.surface_get_material(surface).resource_name == "Ember":
+                        _brazier_bowl.surface_remove(surface)
+                        break
+            instance.mesh = _brazier_bowl
+            Scenery.restore_colors(bowl)
+            Scenery.set_render_layer(bowl, Art.SCENE)
+            _cards = [Art.side(self, "cauldron", Vector3(0.7,-0.03,0), 1.45), bowl]
             _more = [_flame(Vector3(0.75,1.0,0), 1.0, true), _flame(Vector3(1.35,1.0,0.05), 1.0, false)]
         "chandelier":
-            _cards = [Art.side(self, "chandelier", Vector3(0.4,HIGH,HANGS), 2.7), Art.scene(self, "chandelier", Vector3(0,HIGH,HANGS), 2.7)]
-            _more = [Art.side(self, "lever", Vector3(0.9,-0.03,0), 1.25), Art.scene(self, "lever", Vector3(1.9,-0.03,0), 1.25)]
-            for card: Node3D in [Art.side(self, "lever_down", Vector3(0.9,-0.03,0), 1.05), Art.scene(self, "lever_down", Vector3(1.9,-0.03,0), 1.05)]:
+            var lever_spot := Vector3(1.9,-0.03,0)
+            _cards = [Art.side(self, "chandelier", Vector3(0.4,HIGH,HANGS), 2.7), Props.chandelier(self, Vector3(0,HIGH,HANGS))]
+            _more = [Art.side(self, "lever", Vector3(0.9,-0.03,0), 1.25), Props.lever(self, lever_spot, false)]
+            for card: Node3D in [Art.side(self, "lever_down", Vector3(0.9,-0.03,0), 1.05), Props.lever(self, lever_spot, true)]:
                 card.visible = false
                 _more.append(card)
 
@@ -84,7 +107,7 @@ func _tip() -> void:
     var fall := create_tween().set_parallel(true)
     for i in range(2):
         # In the side view it goes over to the right, in the other one away.
-        var over: Basis = _cards[i].basis*(Basis(Vector3.BACK, -1.35) if i == 0 else Basis(Vector3.BACK, 1.35))
+        var over: Basis = _cards[i].basis*(Basis(Vector3.BACK, -1.35) if i == 0 else Basis(Vector3.RIGHT, 1.35))
         fall.tween_property(_cards[i], "quaternion", over.get_rotation_quaternion(), 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
         fall.tween_property(_cards[i], "position:y", 0.45, 0.35)
         _more[i].visible = false
@@ -137,7 +160,7 @@ func _physics_process(delta: float) -> void:
         _cards[0].position.z = way
         _cards[0].rotate_object_local(Vector3.BACK, -delta*ROLL/0.57)
         _cards[1].position = Vector3(maxf(0.0, 1.0-_run*2.0), 0.55, way)
-        _cards[1].rotate_object_local(Vector3.BACK, delta*3.0)
+        _cards[1].rotate_object_local(Vector3.RIGHT, delta*ROLL/0.55)
         _hit(way, 1.0)
         if not struck.is_empty() or global_position.z+way > gate.position.z-1.6:
             _moving = false

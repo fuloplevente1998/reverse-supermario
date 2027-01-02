@@ -1,14 +1,13 @@
 extends Node3D
-# The second route of a stage (course["upper"], upper_course.gd): one-way
-# platforms, their side-view picture, the archers standing on them and the
-# helpers lying up there. Godot 3D has no one-way bodies, so one node switches
-# every platform on only while the hero's soles are above it.
+# Ordinary terraces are solid in 3D. Side platforms and hidden shelves only
+# catch the hero when the hero's soles are above them and coming down.
 const Paint = preload("res://scripts/side_world_paint.gd")
 const Enemy = preload("res://scripts/enemy.gd")
 const Pickup = preload("res://scripts/pickup.gd")
 
 const BIT := 16 # Collision layer only the hero looks at; foes walk underneath.
 const THICK := 0.3
+const TERRACE_THICK := 0.4
 const SOLE := 0.9 # From the hero's origin down to his soles.
 const SIDE_WIDTH := 5.2
 # In 3D the same platforms are a terrace along the +X edge, away from the camera.
@@ -98,9 +97,22 @@ func _platform(part: Array) -> void:
 
 func _shape() -> void:
     for i in range(parts.size()):
-        var box: BoxShape3D = bodies[i].get_child(0).shape
-        box.size = Vector3(SIDE_WIDTH if side else TERRACE.y-TERRACE.x, THICK, parts[i][1]-parts[i][0])
-        bodies[i].position.x = 0.0 if side else (TERRACE.x+TERRACE.y)*0.5
+        var part: Array = parts[i]
+        var body := bodies[i]
+        var box: BoxShape3D = body.get_child(0).shape
+        var bottom: float = part[2]-TERRACE_THICK
+        if side:
+            bottom = part[2]-THICK
+        elif part[3] == "step":
+            bottom = step_foot(part, game.side_ground_height)
+        box.size = Vector3(SIDE_WIDTH if side else TERRACE.y-TERRACE.x, part[2]-bottom, part[1]-part[0])
+        body.position.x = 0.0 if side else (TERRACE.x+TERRACE.y)*0.5
+        body.position.y = (part[2]+bottom)*0.5
+        body.collision_layer = BIT if not side and part[3] != "hidden" else 0
+
+static func step_foot(part: Array, height_at: Callable) -> float:
+    var low := minf(height_at.call(part[0]+0.3), height_at.call(part[1]-0.3))-0.1
+    return minf(low, part[2]-TERRACE_THICK)
 
 # Is the hero up on the second route (standing, or in the air above it)?
 func hero_up() -> bool:
@@ -126,14 +138,16 @@ func _physics_process(_delta: float) -> void:
     var feet := hero.global_position.y-SOLE
     var z := hero.global_position.z
     var falling := hero.velocity.y <= 0.05
+    var over_terrace := side or (hero.position.x >= TERRACE.x and hero.position.x <= TERRACE.y)
     var stood := -INF
     for i in range(parts.size()):
         var part: Array = parts[i]
         var on: bool = falling and z > part[0]-0.8 and z < part[1]+0.8 and feet >= part[2]-0.08
-        var layer := BIT if on else 0
+        var solid: bool = not side and part[3] != "hidden"
+        var layer := BIT if solid or on else 0
         if bodies[i].collision_layer != layer:
             bodies[i].collision_layer = layer
-        if on and feet < part[2]+0.12:
+        if over_terrace and on and feet < part[2]+0.12:
             stood = maxf(stood, part[2])
     if hero.is_on_floor():
         standing_top = stood

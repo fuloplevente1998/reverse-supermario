@@ -69,6 +69,15 @@ func _verify() -> void:
     hero.set_touch_axis(Vector2.ZERO)
     # What lies about.
     var arena: Node3D = gate.arena
+    if arena.kind in ["barrel", "cauldron"]:
+        var prop: Node3D = arena._cards[1]
+        var meshes := prop.find_children("*", "MeshInstance3D", true, false)
+        _check(arena._cards[0].layers == 4 and not meshes.is_empty(), "The arena prop has a model and a side card")
+        for mesh: MeshInstance3D in meshes:
+            _check(mesh.layers == 2, "The solid arena prop belongs to the 3D view")
+    elif arena.kind == "chandelier":
+        for prop: MeshInstance3D in [arena._cards[1], arena._more[1], arena._more[3]]:
+            _check(prop.layers == 2 and prop.mesh is ArrayMesh, "The chandelier and the two lever poses use 3D meshes")
     hero.global_position = Vector3(0, top+1.0, arena.at-1.4)
     hero.velocity = Vector3.ZERO
     hero.rotation.y = 0.0

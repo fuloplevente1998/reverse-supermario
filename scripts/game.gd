@@ -102,8 +102,13 @@ func set_side_view(enabled: bool) -> void:
         if not enabled:
             Daylight.characters(self, stage_number)
         player._update_side_presentation()
+    var enemies := get_tree().get_nodes_in_group("enemies")
+    var excluded: Array[RID] = [player.get_rid()]
+    for enemy: CharacterBody3D in enemies:
+        excluded.append(enemy.get_rid())
     var actors: Array = [player]
-    for group in ["enemies", "hazards", "projectiles", "moving_platforms"]:
+    actors.append_array(enemies)
+    for group in ["hazards", "projectiles", "moving_platforms"]:
         actors.append_array(get_tree().get_nodes_in_group(group))
     for actor: Node3D in actors:
         if not is_instance_valid(actor) or not is_ancestor_of(actor):
@@ -113,28 +118,26 @@ func set_side_view(enabled: bool) -> void:
             actor.position.x = 0.0
             if actor is CharacterBody3D:
                 actor.velocity.x = 0.0
-                _raise_to_safe_center(actor)
+                _raise_to_safe_center(actor, excluded)
         elif actor.has_meta("free_view_x"):
             actor.position.x = float(actor.get_meta("free_view_x"))
             actor.remove_meta("free_view_x")
             if actor is CharacterBody3D:
                 actor.velocity.x = 0.0
-                _raise_to_safe_center(actor)
+                _raise_to_safe_center(actor, excluded)
     if upper_way:
         upper_way.set_side(enabled)
     if not warmed.is_empty(): # The other view, seen for the first time.
         WarmUp.run(self)
 
-func _raise_to_safe_center(actor: CharacterBody3D) -> void:
+func _raise_to_safe_center(actor: CharacterBody3D, excluded: Array[RID]) -> void:
     if actor.get("perched") == true:
         return
     var query := PhysicsRayQueryParameters3D.create(actor.global_position + Vector3.UP * 8.0, actor.global_position - Vector3.UP * 2.0)
-    var excluded: Array[RID] = [player.get_rid()]
-    for enemy: CharacterBody3D in get_tree().get_nodes_in_group("enemies"):
-        excluded.append(enemy.get_rid())
     query.exclude = excluded
-    if actor != player and upper_way:
-        query.collision_mask = 0xFFFFFFFF & ~upper_way.BIT # Never lifted onto the second route.
+    if upper_way:
+        # A view switch repositions the terrace separately from the main floor.
+        query.collision_mask &= ~upper_way.BIT
     var hit := get_world_3d().direct_space_state.intersect_ray(query)
     if not hit.is_empty():
         actor.global_position.y = maxf(actor.global_position.y, float(hit.position.y) + 0.92)

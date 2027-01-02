@@ -46,9 +46,9 @@ ha a CODEMAP célzottan odavisz.
 - Jelentés rövid és tételes; kódot csak a változó szakaszt mutasd, ne az egész fájlt.
 
 ## Modellbeosztás
-- Koordinátor: Chucky (itt) / Codexben Sol 6.2 Medium — munkát oszt, összegez.
+- Koordinátor: Chucky (itt) / Codexben Sol 6.2 (fő chat) — munkát oszt, összegez.
 - Kód: Codex Sol 6.2 High (tartalék úton), itt a kód-szál.
-- Grafika: Codex Astra 6.3 Medium (tartalék úton), itt a grafika-szál.
+- Grafika: Codex Astra 6.3 High (3D is), itt a grafika-szál.
 - Claude (ha használatban): Sonnet medium dolgozik, nagy munkát Opus kap delegálva.
 
 ## Render-mérce

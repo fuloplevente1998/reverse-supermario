@@ -8,6 +8,7 @@ const Figure = preload("res://scripts/figure.gd")
 const BONELESS := ["foe_boar", "foe_crow", "foe_bat"]
 const FoeCard = preload("res://scripts/foe_card.gd")
 const PaintedFoe = preload("res://scripts/painted_foe.gd")
+const WispFlame = preload("res://scripts/wisp_flame.gd")
 const Art = preload("res://scripts/art.gd")
 const Slash = preload("res://scripts/slash_arc.gd")
 const Shot = preload("res://scripts/projectile.gd")
@@ -23,10 +24,10 @@ var _left := FRAMES
 static func run(game: Node3D) -> void:
     if game.warmed.has(game.side_view):
         return
-    game.warmed[game.side_view] = true
     var camera := game.get_viewport().get_camera_3d()
     if camera == null:
         return
+    game.warmed[game.side_view] = true
     var specks: Node3D = load("res://scripts/warm_up.gd").new()
     specks.name = "WarmUp"
     specks.position = Vector3(0, 0, -6)
@@ -67,7 +68,8 @@ func _fill(game: Node3D) -> void:
         panel.mesh = QuadMesh.new()
         panel.material_override = Secrets.panel_skin(painted)
         add_child(panel)
-    _rest_of(game)
+    # The rig sets the new camera mask after it calls the game's view change.
+    _rest_of(game, 5 if game.side_view else 3)
     # The painted foes, their shots and bursts share one shader and one mesh.
     var card := FoeCard.make("shots")
     card.top_level = false
@@ -77,11 +79,18 @@ func _fill(game: Node3D) -> void:
         if foe.archetype not in kinds and foe.visual_root and not PaintedFoe.knows(foe.archetype):
             kinds.append(foe.archetype)
             add_child(foe.visual_root.duplicate(0))
+    if game.side_view:
+        return # The model meshes belong to the other view.
     # The modelled ones; of each build, one that is fading as well.
     var models := {}
+    var has_wisp := false
     for foe in game.get_tree().get_nodes_in_group("enemies"):
+        if foe.archetype == "wisp":
+            has_wisp = true
         if foe.get("_kit") != null:
             models["captain_%02d" % foe.number if foe.archetype == "captain" else "foe_"+foe.archetype] = true
+    if has_wisp:
+        add_child(WispFlame.make())
     var faded := {}
     for id: String in models:
         for fade: float in [1.0, 0.9]:
@@ -95,9 +104,11 @@ func _fill(game: Node3D) -> void:
 
 # One of each picture and surface that waits further down the road or has not
 # shown yet (a spout of lava, a trap, the captain's gate), shrunk to a speck.
-func _rest_of(game: Node3D) -> void:
+func _rest_of(game: Node3D, camera_mask: int) -> void:
     var seen := {}
     for part: GeometryInstance3D in game.find_children("*", "GeometryInstance3D", true, false):
+        if part.layers & camera_mask == 0:
+            continue
         var skin := part.material_override
         var surface: Resource = null
         if part is MeshInstance3D:

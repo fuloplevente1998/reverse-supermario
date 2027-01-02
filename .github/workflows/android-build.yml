@@ -8,6 +8,11 @@ on:
   pull_request:
     paths-ignore: [ "docs/**", "store/**", "**/*.md", ".claude/**", "web/**", ".github/workflows/pages.yml" ]
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: Build only the preview APK using its existing signing key
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -55,6 +60,7 @@ jobs:
 
       - name: Look for the release signing key
         id: signing
+        if: ${{ !inputs.preview_only }}
         env:
           STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -93,6 +99,7 @@ jobs:
               segment_builder_smoke
               side_view_smoke
               world_art_smoke
+              decor_smoke
               scene_quality_smoke 1 2 3 4 5
               scene_quality_smoke 6 7 8 9 10
               scene_quality_smoke 11 12 13 14 15
@@ -257,9 +264,15 @@ jobs:
           key: reverse-platformer-preview-debug-signing-v1
 
       - name: Export and verify
+        env:
+          REQUIRE_PREVIEW_KEY: ${{ inputs.preview_only }}
         run: |
           STORE="$HOME/.local/share/reverse-platformer/preview-debug.keystore"
           if [ ! -f "$STORE" ]; then
+            if [ "$REQUIRE_PREVIEW_KEY" = true ]; then
+              echo "::error::The existing preview signing key could not be restored. An APK signed with a new key cannot update the installed preview."
+              exit 1
+            fi
             mkdir -p "$(dirname "$STORE")"
             keytool -genkeypair -noprompt -keystore "$STORE" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AntiKnight Preview,O=FulTech Studios,C=HU"
           fi

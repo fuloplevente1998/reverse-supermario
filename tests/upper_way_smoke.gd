@@ -1,6 +1,6 @@
 extends SceneTree
-# The second route of stage one: fair on every seed, walkable, one-way, never
-# hurting, present in both views and leaving the lower route alone.
+# The second route of stage one: fair, walkable, solid in 3D and one-way in
+# the side view, with room for the lower route.
 
 const Course = preload("res://scripts/side_course.gd")
 const Ground = preload("res://scripts/side_world_course.gd")
@@ -221,6 +221,23 @@ func _wait(frames: int) -> void:
 func _terraces() -> int:
     return stage.get_node("SideScene3D").find_children("SceneTerrace*", "MeshInstance3D", true, false).size()
 
+func _terrace_collision(upper: Array) -> bool:
+    var space := stage.get_world_3d().direct_space_state
+    var step: Array = upper.filter(func(part): return part[3] == "step")[0]
+    var deck: Array = upper.filter(func(part): return part[3] == "walk")[0]
+    for part: Array in [step, deck]:
+        var index := upper.find(part)
+        var y: float = part[2]-(0.5 if part == step else 0.2)
+        var middle := Vector3(way.TERRACE_X, y, (part[0]+part[1])*0.5)
+        for direction: float in [-1.0, 1.0]:
+            var start: float = part[0] if direction < 0.0 else part[1]
+            var ray := PhysicsRayQueryParameters3D.create(Vector3(middle.x,y,start+direction*0.04), middle, way.BIT)
+            var hit := space.intersect_ray(ray)
+            if not _check(hit.get("collider") == way.bodies[index], "A solid 3D terrace face is missing at %s" % start): return false
+        var lane := PhysicsRayQueryParameters3D.create(Vector3(0,y,part[0]-0.04), Vector3(0,y,part[1]+0.04), way.BIT)
+        if not _check(space.intersect_ray(lane).is_empty(), "The terrace blocks the main lane"): return false
+    return true
+
 func _details() -> bool:
     await _open(72, 2)
     if not _check(_terraces() == 2, "Only the upper way has a terrace before he can jump twice"): return false
@@ -245,6 +262,8 @@ func _details() -> bool:
     if not _check(not helpers.is_empty() and helpers.all(func(item): return absf(item.position.x) < 0.01), "Upper helpers leave the side path"): return false
     stage.set_side_view(false)
     if not _check(helpers.all(func(item): return is_equal_approx(item.position.x, way.TERRACE_X)), "Upper helpers hang beside the terrace"): return false
+    await _wait(2)
+    if not _terrace_collision(upper): return false
     stage.set_side_view(true)
     if not _check(helpers.all(func(item): return absf(item.position.x) < 0.01), "Upper helpers did not come back"): return false
 

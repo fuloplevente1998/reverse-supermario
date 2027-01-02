@@ -60,6 +60,7 @@ func _stage(number: int, code: int) -> void:
     _land(place, course, land)
     _standing(place, scene, solid)
     _smears(place, scene)
+    _blocks(place, stage)
     stage.queue_free()
     await process_frame
 
@@ -132,6 +133,27 @@ func _near_edge(course: Dictionary, z: float) -> bool:
     if course["gaps"].any(func(gap: Vector2) -> bool: return z > gap.x-EDGE and z < gap.y+EDGE):
         return true
     return course["terrain"].any(func(part: Array) -> bool: return absf(part[0]-z) < EDGE or absf(part[1]-z) < EDGE)
+
+# The stone and its collider both meet a player coming from either end.
+func _blocks(place: String, stage: Node3D) -> void:
+    for block: StaticBody3D in stage.find_children("JumpBlock*", "StaticBody3D", false, false):
+        var skin: MeshInstance3D = block.get_node("SceneBlock")
+        var shape: CollisionShape3D = block.get_child(0)
+        var box: BoxShape3D = shape.shape
+        var faces := skin.mesh.get_faces()
+        var middle := shape.position
+        for direction: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+            var start := middle+direction*4.0
+            var closed := false
+            for i in range(0, faces.size(), 3):
+                var outward := (faces[i+2]-faces[i]).cross(faces[i+1]-faces[i]).normalized()
+                if absf(outward.dot(direction)) > 0.9 and Geometry3D.segment_intersects_triangle(start, middle, faces[i], faces[i+1], faces[i+2]) != null:
+                    closed = true
+                    break
+            if not closed:
+                _flaw("%s: %s has an open face towards %s" % [place, block.name, direction])
+        if shape.disabled or block.collision_layer == 0 or box.size.x < 5.2-0.01 or not is_equal_approx(box.size.z, 2.0):
+            _flaw("%s: %s is missing its full-width solid collider" % [place, block.name])
 
 func _flaw(text: String) -> void:
     _failed += 1

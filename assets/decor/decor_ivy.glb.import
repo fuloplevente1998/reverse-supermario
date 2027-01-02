@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b13huonuavae2"
-path="res://.godot/imported/stage1_barrel.glb-d2c78aa95220417453ebcf62785f5b52.scn"
+uid="uid://dflk1jef0y8id"
+path="res://.godot/imported/decor_ivy.glb-1c42631e147882a8e9485cd7c51340e6.scn"
 
 [deps]
 
-source_file="res://assets/models/stage1_barrel.glb"
-dest_files=["res://.godot/imported/stage1_barrel.glb-d2c78aa95220417453ebcf62785f5b52.scn"]
+source_file="res://assets/decor/decor_ivy.glb"
+dest_files=["res://.godot/imported/decor_ivy.glb-1c42631e147882a8e9485cd7c51340e6.scn"]
 
 [params]
 
@@ -41,5 +41,5 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=3
+gltf/embedded_image_handling=1
 gltf/texture_map_mode=1

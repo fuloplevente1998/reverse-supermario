@@ -13,6 +13,7 @@ const Daylight = preload("res://scripts/side_world_light.gd")
 const Upper = preload("res://scripts/upper_way.gd")
 const Court = preload("res://scripts/side_world_court.gd")
 const Meadow = preload("res://scripts/side_world_meadow.gd")
+const Decor = preload("res://scripts/side_world_decor.gd")
 const Scene3D = preload("res://scripts/side_world_scene3d.gd")
 const LAYER := 2 # Only the 3D camera draws it.
 const PATH := 2.75 # Half width of the walkway; the unseen walls stand here.
@@ -166,6 +167,9 @@ func _setup(number: int, course: Dictionary) -> void:
     _motes(number, rng)
     if course.has("upper"):
         _terrace(course["upper"])
+    # The 3D props go in before the weather, the meadow and the tufts, so
+    # those fill only the triangles the props did not spend.
+    Decor.build(self, number, course)
     if SOIL.has(number):
         _rims(SOIL[number])
         _weather(SOIL[number], MOST_TRIANGLES-_triangles())

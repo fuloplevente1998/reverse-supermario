@@ -28,9 +28,27 @@
   és 110 előfordított Mobile shaderfájl. A letöltés a chatben van.
 - A GitHub kézi `preview_only` futás az eddigi tesztaláírókulcsot használja.
 
+- Decor kit beépítve (ág `muse/decor-3d`): a hat forma (banner, zászló,
+  függő tábla, inda, útjelző, tüskék) igazi 3D kellékként áll az út mellett,
+  csak 3D nézetben (2-es layer, sima MeshInstance3D, nincs ütközés, script
+  vagy fény), egy közös atlaszról a figure shaderrel festve
+  (`assets/decor/`, `tools/import_decor.py`). Elhelyezés:
+  `scripts/side_world_decor.gd`, saját seedelt rng, hívás a `_weather`, a
+  Meadow és a `_tufts` előtt. A pályánkénti keret (ROOM) a jelenet 60000-es
+  tesztkorlátjához mért: a töltelék mért módon csak kb. harmadával enged.
+  Új teszt: `tests/decor_smoke.gd`, a CI game listájában. A kit két ruhája
+  +Z felé nézett (elölről eltűnt volna), az import fordítja meg őket.
+  `collect_looks.gd` lefuttatva: a looks.tscn tartalma változatlan (a decor
+  a meglévő figure shadert használja), csak unique_id zaj lett volna.
+  Workflow-ellenőrzés: a kézi `preview_only` build nem fér hozzá a release
+  aláírókulcshoz (külön tesztkulcs; a release csak secretből, nem-PR
+  eseményen, $RUNNER_TEMP-ben dolgozik).
+
 ## Folyamatban / blokkolt
 
 - Az SM-A576B telepítési próbája és képkockaideje még mérendő.
+- A `muse/decor-3d` ág PR és merge nélkül vár Levi/Claude szavára; a valós
+  AAB-méretnövekedés a következő builden mérendő (forrásoldal: +294 KB).
 
 ## Következő
 
